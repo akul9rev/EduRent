@@ -1,0 +1,6 @@
+{
+  "name": "EduRent - College Equipment Sharing",
+  "description": "A modern university equipment-sharing platform enabling students to discover, borrow, and manage specialized educational gear across college campuses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
