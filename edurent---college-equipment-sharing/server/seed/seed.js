@@ -9,7 +9,13 @@ import { Notification } from '../models/Notification.js';
 
 dotenv.config();
 
-const connStr = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/edurent_db';
+// This reset deletes records. Never use the application's deployment URI here.
+const connStr = 'mongodb://127.0.0.1:27017/edurent_demo';
+const demoPassword = process.env.DEMO_PASSWORD;
+if (process.env.NODE_ENV === 'production' || process.env.RESET_LOCAL_DEMO !== 'true' ||
+    !demoPassword || demoPassword.length < 16 || Buffer.byteLength(demoPassword) > 72) {
+  throw new Error('Local edurent_demo only. Set RESET_LOCAL_DEMO=true and DEMO_PASSWORD (16+ characters, at most 72 bytes).');
+}
 
 const seedDatabase = async () => {
   try {
@@ -90,7 +96,7 @@ const seedDatabase = async () => {
     // 2. SEED USERS
     //    3 Students + 1 Admin per college (6) + 1 Super Admin
     // ═══════════════════════════════════════════════
-    const pass = await bcrypt.hash('Password123!', 10);
+    const pass = await bcrypt.hash(demoPassword, 10);
 
     await User.insertMany([
       // 3 STUDENTS
@@ -257,7 +263,7 @@ const seedDatabase = async () => {
     console.log('  Students  : 3');
     console.log('  Admins    : 6 college admins + 1 super admin');
     console.log('──────────────────────────────────────────────');
-    console.log('  All account password: Password123!');
+    console.log('  All account password: [use DEMO_PASSWORD]');
     console.log('  Students:');
     console.log('    aditya.verma@student.srmist.edu.in');
     console.log('    priya.sundaram@student.vit.ac.in');
