@@ -1,9 +1,17 @@
+import { rateLimit } from 'express-rate-limit';
 import express from 'express';
 import multer from 'multer';
 import { uploadImages } from '../controllers/uploadController.js';
 import { authenticate, authorizeRole } from '../middleware/auth.js';
 
 const router = express.Router();
+const routeLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many requests. Retry in a minute.' },
+});
 
 // Multer memory storage configuration
 const storage = multer.memoryStorage();
@@ -25,6 +33,6 @@ const upload = multer({
 });
 
 // Protected upload endpoint: Only Lab Managers, College Admins, Super Admins
-router.post('/', authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), upload.array('images', 5), uploadImages);
+router.post('/', routeLimit, authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), upload.array('images', 5), uploadImages);
 
 export default router;
