@@ -1,3 +1,4 @@
+import { editableFields } from './editableFields.js';
 import { College } from '../models/College.js';
 import { Equipment } from '../models/Equipment.js';
 
@@ -63,7 +64,9 @@ export const createCollege = async (req, res) => {
 // PUT /api/colleges/:id
 export const updateCollege = async (req, res) => {
   try {
-    const updated = await College.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const changes = editableFields(req.body, ['name', 'shortName', 'logo', 'city', 'state', 'address', 'description', 'contactEmail', 'partnerColleges']);
+    if (!changes) return res.status(400).json({ success: false, message: 'Invalid update fields.' });
+    const updated = await College.findByIdAndUpdate(req.params.id, { $set: changes }, { new: true, runValidators: true });
     if (!updated) return res.status(404).json({ success: false, message: 'College not found.' });
     res.json({ success: true, college: updated });
   } catch (error) {

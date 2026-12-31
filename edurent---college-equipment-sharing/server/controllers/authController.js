@@ -133,9 +133,13 @@ export const registerCollegeAdmin = async (req, res) => {
       });
     }
 
-    // Create or find College entity
+    if (typeof collegeName !== 'string' || !collegeName.trim() || collegeName.length > 160) {
+      return res.status(400).json({ success: false, message: 'Invalid college name.' });
+    }
+    // Match the college name literally, ignoring case.
     let shortName = collegeName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 8) || 'COLLEGE';
-    let college = await College.findOne({ name: new RegExp(`^${collegeName}$`, 'i') });
+    let college = await College.findOne({ name: { $eq: collegeName.trim() } })
+      .collation({ locale: 'en', strength: 2 });
     if (!college) {
       college = await College.create({
         name: collegeName,

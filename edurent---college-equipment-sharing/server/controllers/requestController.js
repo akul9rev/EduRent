@@ -9,11 +9,11 @@ export const createRentalRequest = async (req, res) => {
     const { equipmentId, startDate, endDate, purpose, courseOrProject, message } = req.body;
     const student = req.user;
 
-    if (!equipmentId || !startDate || !endDate || !purpose) {
+    if (typeof equipmentId !== "string" || !/^[a-f0-9]{24}$/i.test(equipmentId) || !startDate || !endDate || !purpose) {
       return res.status(400).json({ success: false, message: 'Please provide all required fields.' });
     }
 
-    const equipment = await Equipment.findById(equipmentId);
+    const equipment = await Equipment.findOne({ _id: { $eq: equipmentId } });
     if (!equipment || !equipment.isActive) {
       return res.status(404).json({ success: false, message: 'Equipment is not available for borrowing.' });
     }
@@ -130,7 +130,10 @@ export const getMyRequests = async (req, res) => {
 export const getManagedRequests = async (req, res) => {
   try {
     const college = req.query.college || (req.user ? req.user.college : 'SRM IST');
-    const requests = await RentalRequest.find({ equipmentCollege: college }).sort({ createdAt: -1 });
+    if (typeof college !== 'string' || !college.trim() || college.length > 160) {
+      return res.status(400).json({ success: false, message: 'Invalid college.' });
+    }
+    const requests = await RentalRequest.find({ equipmentCollege: { $eq: college } }).sort({ createdAt: -1 });
     res.json({ success: true, count: requests.length, requests });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

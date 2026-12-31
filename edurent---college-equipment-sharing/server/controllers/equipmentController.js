@@ -1,3 +1,4 @@
+import { editableFields } from './editableFields.js';
 import { Equipment } from '../models/Equipment.js';
 
 // GET /api/equipment
@@ -17,13 +18,21 @@ export const getEquipment = async (req, res) => {
       limit = 20
     } = req.query;
 
+    const filters = [college, category, search, availability, condition, accessPolicy, minPrice, maxPrice, sort, page, limit];
+    if (filters.some(value => value !== undefined && typeof value !== 'string' && typeof value !== 'number')
+        || filters.some(value => typeof value === 'string' && value.length > 200)
+        || !Number.isSafeInteger(Number(page)) || Number(page) < 1
+        || !Number.isSafeInteger(Number(limit)) || Number(limit) < 1 || Number(limit) > 200
+        || [minPrice, maxPrice].some(value => value !== undefined && !Number.isFinite(Number(value)))) {
+      return res.status(400).json({ success: false, message: 'Invalid search or pagination.' });
+    }
     const query = { isActive: true };
 
-    if (college) query.college = college;
-    if (category && category !== 'ALL') query.category = category;
-    if (availability) query.availabilityStatus = availability;
-    if (condition) query.condition = condition;
-    if (accessPolicy) query.accessPolicy = accessPolicy;
+    if (college) query.college = { $eq: college };
+    if (category && category !== 'ALL') query.category = { $eq: category };
+    if (availability) query.availabilityStatus = { $eq: availability };
+    if (condition) query.condition = { $eq: condition };
+    if (accessPolicy) query.accessPolicy = { $eq: accessPolicy };
 
     if (minPrice || maxPrice) {
       query.rentalPrice = {};
@@ -32,11 +41,12 @@ export const getEquipment = async (req, res) => {
     }
 
     if (search) {
+      const literal = String(search).replace(/[.*+?^$()|[\]\\]/g, '\\$&');
       query.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { description: { $regex: search, $options: 'i' } },
-        { category: { $regex: search, $options: 'i' } },
-        { department: { $regex: search, $options: 'i' } }
+        { name: { $regex: literal, $options: 'i' } },
+        { description: { $regex: literal, $options: 'i' } },
+        { category: { $regex: literal, $options: 'i' } },
+        { department: { $regex: literal, $options: 'i' } }
       ];
     }
 
@@ -93,7 +103,9 @@ export const createEquipment = async (req, res) => {
 // PUT /api/equipment/:id
 export const updateEquipment = async (req, res) => {
   try {
-    const updated = await Equipment.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const changes = editableFields(req.body, ['name', 'description', 'category', 'images', 'department', 'lab', 'provider', 'condition', 'availabilityStatus', 'accessPolicy', 'allowedColleges', 'specifications', 'rentalPrice', 'securityDeposit', 'maxRentalDays', 'quantity', 'availableQuantity', 'location', 'pickupInstructions', 'lastInspection', 'nextInspection']);
+    if (!changes) return res.status(400).json({ success: false, message: 'Invalid update fields.' });
+    const updated = await Equipment.findByIdAndUpdate(req.params.id, { $set: changes }, { new: true, runValidators: true });
     if (!updated) return res.status(404).json({ success: false, message: 'Equipment not found.' });
     res.json({ success: true, equipment: updated });
   } catch (error) {
