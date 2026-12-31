@@ -18,6 +18,38 @@ import {
   Trash2
 } from 'lucide-react';
 
+// Render a decoded bitmap rather than exposing a file URL in the DOM.
+function ImagePreview({ file }: { file: File }) {
+  const canvas = React.useRef<HTMLCanvasElement>(null);
+  const [failed, setFailed] = useState(false);
+  React.useEffect(() => {
+    let active = true;
+    setFailed(false);
+    const node = canvas.current;
+    node?.getContext('2d')?.clearRect(0, 0, node.width, node.height);
+    async function draw() {
+      const bitmap = await createImageBitmap(file);
+      try {
+        if (!active || !canvas.current) return;
+        const edge = Math.min(bitmap.width, bitmap.height);
+        const context = canvas.current.getContext('2d');
+        if (!context) throw new Error('Canvas unavailable');
+        context.drawImage(bitmap, (bitmap.width - edge) / 2, (bitmap.height - edge) / 2,
+          edge, edge, 0, 0, 192, 192);
+      } finally {
+        bitmap.close();
+      }
+    }
+    draw().catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [file]);
+  return <>
+    <canvas ref={canvas} width={192} height={192} role="img" aria-label="Preview"
+      className={failed ? 'hidden' : 'w-full h-full object-cover'} />
+    {failed && <span>Preview unavailable</span>}
+  </>;
+}
+
 export const AdminEquipmentPage: React.FC = () => {
   const { allEquipment, addEquipment, deleteEquipment, selectedCollege, showToast } = useApp();
 
@@ -44,14 +76,12 @@ export const AdminEquipmentPage: React.FC = () => {
 
   // Image upload state
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
-  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
 
   const handleFileChange = (files: FileList | null) => {
     if (!files) return;
     const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     const validFiles: File[] = [];
-    const validPreviews: string[] = [];
 
     Array.from(files).forEach((file) => {
       if (!validTypes.includes(file.type)) {
@@ -63,16 +93,13 @@ export const AdminEquipmentPage: React.FC = () => {
         return;
       }
       validFiles.push(file);
-      validPreviews.push(URL.createObjectURL(file));
     });
 
     setSelectedFiles((prev) => [...prev, ...validFiles]);
-    setImagePreviews((prev) => [...prev, ...validPreviews]);
   };
 
   const removeImagePreview = (index: number) => {
     setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
-    setImagePreviews((prev) => prev.filter((_, i) => i !== index));
   };
 
   const filteredItems = collegeEquipment.filter((item) => {
@@ -149,7 +176,6 @@ export const AdminEquipmentPage: React.FC = () => {
     setName('');
     setDescription('');
     setSelectedFiles([]);
-    setImagePreviews([]);
   };
 
   return (
@@ -365,11 +391,11 @@ export const AdminEquipmentPage: React.FC = () => {
                 </div>
 
                 {/* Previews Grid */}
-                {imagePreviews.length > 0 && (
+                {selectedFiles.length > 0 && (
                   <div className="grid grid-cols-4 gap-2 mt-3">
-                    {imagePreviews.map((src, idx) => (
+                    {selectedFiles.map((file, idx) => (
                       <div key={idx} className="relative group border border-neutral-800 bg-neutral-900 aspect-square overflow-hidden">
-                        <img src={src} alt="Preview" className="w-full h-full object-cover" />
+                        <ImagePreview file={file} />
                         <button
                           type="button"
                           onClick={() => removeImagePreview(idx)}
