@@ -16,7 +16,11 @@ const app = express();
 
 // Security Middlewares
 app.use(helmet());
-app.use(cors({ origin: '*', credentials: true }));
+// The SPA authenticates with a bearer token. Set CLIENT_ORIGINS to comma-separated origins.
+const clientOrigins = (process.env.CLIENT_ORIGINS ||
+  (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173'))
+  .split(',').map(origin => origin.trim()).filter(Boolean);
+app.use(cors({ origin: clientOrigins, credentials: false }));
 
 // Rate Limiting for Auth Endpoints
 const authLimiter = rateLimit({
