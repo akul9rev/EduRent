@@ -1,3 +1,4 @@
+import { rateLimit } from 'express-rate-limit';
 import express from 'express';
 import {
   createRentalRequest,
@@ -13,16 +14,23 @@ import {
 import { authenticate, authorizeRole } from '../middleware/auth.js';
 
 const router = express.Router();
+const routeLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 120,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, error: 'Too many requests. Retry in a minute.' },
+});
 
-router.post('/', authenticate, createRentalRequest);
-router.get('/my', authenticate, getMyRequests);
-router.get('/manage', authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), getManagedRequests);
-router.get('/:id', authenticate, getRequestById);
-router.get('/:id/pickup', authenticate, getPickupDetails);
+router.post('/', routeLimit, authenticate, createRentalRequest);
+router.get('/my', routeLimit, authenticate, getMyRequests);
+router.get('/manage', routeLimit, authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), getManagedRequests);
+router.get('/:id', routeLimit, authenticate, getRequestById);
+router.get('/:id/pickup', routeLimit, authenticate, getPickupDetails);
 
-router.patch('/:id/cancel', authenticate, cancelRequest);
-router.patch('/:id/approve', authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), approveRequest);
-router.patch('/:id/reject', authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), rejectRequest);
-router.patch('/:id/return', authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), processReturn);
+router.patch('/:id/cancel', routeLimit, authenticate, cancelRequest);
+router.patch('/:id/approve', routeLimit, authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), approveRequest);
+router.patch('/:id/reject', routeLimit, authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), rejectRequest);
+router.patch('/:id/return', routeLimit, authenticate, authorizeRole('LAB_MANAGER', 'COLLEGE_ADMIN', 'SUPER_ADMIN'), processReturn);
 
 export default router;
